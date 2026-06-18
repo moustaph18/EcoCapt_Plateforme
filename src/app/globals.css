@@ -1,0 +1,123 @@
+/**
+ * globals.css — Styles globaux ECOCAPT
+ *
+ * Importe Tailwind v4 et définit les variables CSS du système de design.
+ * Tous les composants utilisent ces variables — jamais de couleurs en dur.
+ *
+ * Structure :
+ *   1. Import Tailwind
+ *   2. Variables thème clair (:root)
+ *   3. Variables thème sombre (media query)
+ *   4. Enregistrement dans @theme pour que Tailwind génère les classes utilitaires
+ *   5. Styles de base
+ */
+
+@import "tailwindcss";
+
+/* ── 1. Thème clair ──────────────────────────────────────────────────────────*/
+:root {
+  /* Fond et texte principal */
+  --background: #ffffff;
+  --foreground: #0f172a;
+
+  /* Carte */
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+
+  /* Popover / dropdown */
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  /* Action primaire (bouton principal, badge actif) */
+  --primary: #0f172a;
+  --primary-foreground: #f8fafc;
+
+  /* Action secondaire */
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+
+  /* Zones discrètes (fond d'entrée désactivée, badge discret) */
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+
+  /* Accent (survol de bouton ghost / outline) */
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+
+  /* Danger / erreur */
+  --destructive: #ef4444;
+  --destructive-foreground: #f8fafc;
+
+  /* Bordures et champs */
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+
+  /* Focus ring */
+  --ring: #0f172a;
+
+  /* Rayon de bord par défaut */
+  --radius: 0.5rem;
+
+  /* Couleurs des graphiques TreeTalker (invariantes selon le thème) */
+  --chart-sapflow: #2563eb;   /* Bleu — flux de sève */
+  --chart-tref0: #16a34a;    /* Vert — référence aval */
+  --chart-theat0: #dc2626;   /* Rouge — sonde chauffe */
+  --chart-tref1: #ca8a04;    /* Jaune — référence amont */
+  --chart-tair: #0891b2;     /* Cyan — température air */
+  --chart-humidity: #7c3aed; /* Violet — humidité */
+  --chart-battery: #d97706;  /* Orange — batterie */
+}
+
+/* ── 2. Thème sombre ─────────────────────────────────────────────────────────*/
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #f1f5f9;
+
+    --card: #111827;
+    --card-foreground: #f1f5f9;
+
+    --popover: #111827;
+    --popover-foreground: #f1f5f9;
+
+    --primary: #f8fafc;
+    --primary-foreground: #0f172a;
+
+    --secondary: #1e293b;
+    --secondary-foreground: #f1f5f9;
+
+    --muted: #1e293b;
+    --muted-foreground: #94a3b8;
+
+    --accent: #1e293b;
+    --accent-foreground: #f1f5f9;
+
+    --destructive: #dc2626;
+    --destructive-foreground: #f8fafc;
+
+    --border: #1e293b;
+    --input: #1e293b;
+
+    --ring: #94a3b8;
+  }
+}
+
+/* ── 3. Styles de base ───────────────────────────────────────────────────────*/
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+*,
+*::before,
+*::after {
+  border-color: var(--border);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
