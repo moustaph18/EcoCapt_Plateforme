@@ -100,21 +100,11 @@ export async function GET(
     // ── 3. Récupérer la fiche du capteur en base ─────────────────────────────
     const db = getDb();
 
-    // Diagnostic : liste tous les IDs présents pour détecter les désynchronisations
-    const allIds = await db.select({ id: sensors.id }).from(sensors);
-    logger.info(
-      `[data/GET] numId=${numId} — capteurs en base: [${allIds.map((r) => r.id).join(", ")}]`
-    );
-
     const [row] = await db
       .select()
       .from(sensors)
       .where(eq(sensors.id, numId))
       .limit(1);
-
-    logger.info(
-      `[data/GET] WHERE id=${numId} → ${row ? `trouvé "${row.name}"` : "VIDE"}`
-    );
 
     if (!row) {
       return NextResponse.json(

@@ -106,6 +106,26 @@ export const CHART_CONFIG = {
   BAR_PERCENTAGE: 0.8,
 } as const;
 
+// ─── Catalogue des types de capteurs connus ──────────────────────────────────
+
+/**
+ * Liste exhaustive de tous les types de capteurs supportés ou prévus.
+ * Un type présent ici peut être ajouté en base même sans adaptateur.
+ * L'adaptateur sera créé ultérieurement — le capteur s'affichera en liste
+ * avec le statut "Pas d'adaptateur" jusqu'à ce qu'il soit disponible.
+ *
+ * Pour ajouter un nouveau type : ajouter une entrée ici, puis créer l'adaptateur.
+ */
+export const SENSOR_TYPE_CATALOG = [
+  { sensorType: "treetalker", displayName: "TreeTalker"    },
+  { sensorType: "airquality", displayName: "Qualité d'air" },
+  { sensorType: "carbone",    displayName: "Carbone"       },
+  { sensorType: "hydrophone", displayName: "Hydrophone"    },
+] as const;
+
+/** Type utilitaire pour accéder aux identifiants connus */
+export type KnownSensorType = typeof SENSOR_TYPE_CATALOG[number]["sensorType"];
+
 // ─── Calendrier ───────────────────────────────────────────────────────────────
 
 /** Noms des mois en français, indexés de 0 (janvier) à 11 (décembre) */

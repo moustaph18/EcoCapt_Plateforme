@@ -77,17 +77,22 @@ export function EditSensorModal({ sensor, onSuccess }: EditSensorModalProps) {
     setOpen(isOpen);
     if (isOpen) {
       // Pré-remplir les champs communs
+      const p = sensor.params ?? {};
       setFormData({
-        name:     sensor.name,
-        dataUrl:  sensor.dataUrl ?? "",
-        location: sensor.location ?? "",
-        notes:    sensor.notes ?? "",
-        // Pré-remplir les champs de params (ex: localFilePath)
+        name:          sensor.name,
+        dataUrl:       sensor.dataUrl ?? "",
+        location:      sensor.location ?? "",
+        notes:         sensor.notes ?? "",
+        // localFilePath est un champ commun stocké dans params
+        localFilePath: typeof p.localFilePath === "string" ? p.localFilePath : "",
+        // Autres champs spécifiques au type (préfixés param_)
         ...Object.fromEntries(
-          Object.entries(sensor.params ?? {}).map(([k, v]) => [
-            `param_${k}`,
-            typeof v === "string" ? v : String(v ?? ""),
-          ])
+          Object.entries(p)
+            .filter(([k]) => k !== "localFilePath")
+            .map(([k, v]) => [
+              `param_${k}`,
+              typeof v === "string" ? v : String(v ?? ""),
+            ])
         ),
       });
 
@@ -119,8 +124,15 @@ export function EditSensorModal({ sensor, onSuccess }: EditSensorModalProps) {
     setSubmitError(null);
 
     try {
-      // Reconstruire les params à partir des champs préfixés "param_"
+      // Reconstruire les params
       const params: Record<string, string> = {};
+
+      // localFilePath — champ commun à tous les types
+      if (formData.localFilePath && formData.localFilePath.trim() !== "") {
+        params.localFilePath = formData.localFilePath.trim();
+      }
+
+      // Champs spécifiques au type (préfixés param_)
       adapterFields.forEach((field) => {
         const val = formData[`param_${field.name}`];
         if (val !== undefined && val !== "") {
@@ -159,7 +171,7 @@ export function EditSensorModal({ sensor, onSuccess }: EditSensorModalProps) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <button className="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:underline">
+        <button className="cursor-pointer rounded-md border border-[var(--border)] px-3 py-1 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)]">
           Modifier
         </button>
       </DialogTrigger>
@@ -200,6 +212,20 @@ export function EditSensorModal({ sensor, onSuccess }: EditSensorModalProps) {
               value={formData.dataUrl ?? ""}
               onChange={(e) => setField("dataUrl", e.target.value)}
             />
+          </div>
+
+          {/* ── Fichier local de secours ─────────────────────────────────────── */}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="edit-localFilePath">Fichier de données local</Label>
+            <Input
+              id="edit-localFilePath"
+              placeholder="Ex : C:/données/capteur.txt"
+              value={formData.localFilePath ?? ""}
+              onChange={(e) => setField("localFilePath", e.target.value)}
+            />
+            <p className="text-xs text-[var(--muted-foreground)]">
+              Chemin absolu vers le fichier utilisé si l&apos;URL distante est inaccessible.
+            </p>
           </div>
 
           {/* ── Localisation ─────────────────────────────────────────────────── */}

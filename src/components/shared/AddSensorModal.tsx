@@ -2,21 +2,21 @@
  * AddSensorModal.tsx — Formulaire d'ajout d'un capteur
  *
  * Modal accessible via un bouton "Ajouter un capteur" sur la page d'accueil.
- * Récupère dynamiquement la liste des adaptateurs (GET /api/adapters) pour
- * afficher les champs spécifiques à chaque type de capteur.
  *
  * Workflow :
- *   1. L'utilisateur ouvre le modal → fetch /api/adapters
- *   2. Sélectionne un type → les champs spécifiques apparaissent
- *   3. Remplit les champs communs (nom, identifiant, URL, localisation)
- *   4. Remplit les champs spécifiques (ex: localFilePath pour TreeTalker)
- *   5. Soumet → POST /api/sensors
+ *   1. L'utilisateur ouvre le modal → fetch /api/adapters (types avec adaptateur)
+ *   2. Le select affiche TOUS les types du catalogue (SENSOR_TYPE_CATALOG)
+ *      → les types avec adaptateur sont marqués d'un astérisque (*)
+ *   3. Sélectionne un type → les champs communs apparaissent
+ *   4. Si le type a un adaptateur → les champs spécifiques s'ajoutent en plus
+ *   5. Soumet → POST /api/sensors (params vide si pas d'adaptateur)
  *   6. onSuccess() est appelé (déclenche un refetch de la liste)
  */
 
 "use client";
 
 import { useState } from "react";
+import { SENSOR_TYPE_CATALOG } from "@/lib/constants";
 import {
   Dialog,
   DialogContent,
@@ -116,6 +116,13 @@ export function AddSensorModal({ onSuccess }: AddSensorModalProps) {
     try {
       // Les champs spécifiques au type vont dans `params`
       const params: Record<string, string> = {};
+
+      // Fichier local de secours — champ commun à tous les types, stocké dans params
+      if (formData.localFilePath && formData.localFilePath.trim() !== "") {
+        params.localFilePath = formData.localFilePath.trim();
+      }
+
+      // Champs supplémentaires propres au type (définis par l'adaptateur)
       selectedAdapter?.config.fields.forEach((field) => {
         const val = formData[`param_${field.name}`];
         if (val !== undefined && val !== "") {
@@ -175,20 +182,29 @@ export function AddSensorModal({ onSuccess }: AddSensorModalProps) {
                 <SelectValue placeholder="Choisir un type…" />
               </SelectTrigger>
               <SelectContent>
-                {adapters.length === 0 && (
-                  <SelectItem value="__loading" disabled>
-                    Chargement…
-                  </SelectItem>
-                )}
-                {adapters.map((a) => (
-                  <SelectItem key={a.sensorType} value={a.sensorType}>
-                    {a.config.displayName}
-                  </SelectItem>
-                ))}
+                {/* Tous les types connus du catalogue, adaptateur ou non */}
+                {SENSOR_TYPE_CATALOG.map((cat) => {
+                  const hasAdapter = adapters.some(
+                    (a) => a.sensorType === cat.sensorType
+                  );
+                  return (
+                    <SelectItem key={cat.sensorType} value={cat.sensorType}>
+                      {cat.displayName}
+                      {hasAdapter ? " *" : ""}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
+
+            {/* Légende de l'astérisque */}
+            <p className="text-xs text-[var(--muted-foreground)]">
+              * indique que ce type de capteur dispose déjà d&apos;un adaptateur.
+            </p>
+
+            {/* Description du type sélectionné (si adaptateur disponible) */}
             {selectedAdapter && (
-              <p className="text-xs text-[var(--muted-foreground)]">
+              <p className="text-xs text-[var(--muted-foreground)] italic">
                 {selectedAdapter.config.description}
               </p>
             )}
@@ -237,6 +253,31 @@ export function AddSensorModal({ onSuccess }: AddSensorModalProps) {
                   placeholder="Ex : Forêt communale — parcelle 12"
                   value={formData.location ?? ""}
                   onChange={(e) => setField("location", e.target.value)}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="localFilePath">Fichier de données local</Label>
+                <Input
+                  id="localFilePath"
+                  placeholder="Ex : C:/données/capteur.txt"
+                  value={formData.localFilePath ?? ""}
+                  onChange={(e) => setField("localFilePath", e.target.value)}
+                />
+                <p className="text-xs text-[var(--muted-foreground)]">
+                  Chemin absolu vers le fichier utilisé si l&apos;URL distante est inaccessible.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="notes">Notes</Label>
+                <textarea
+                  id="notes"
+                  rows={3}
+                  placeholder="Observations, contexte, informations complémentaires…"
+                  value={formData.notes ?? ""}
+                  onChange={(e) => setField("notes", e.target.value)}
+                  className="rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] resize-none"
                 />
               </div>
 

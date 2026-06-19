@@ -51,18 +51,9 @@ const TREETALKER_CONFIG: SensorTypeConfig = {
   displayName: "TreeTalker",
   description: "Capteur flux de sève multi-sonde par impulsion de chaleur (méthode HRM).",
   dashboardType: "dedicated",
-  fields: [
-    {
-      name: "localFilePath",
-      label: "Chemin du fichier de données",
-      type: "text",
-      required: false,
-      hint:
-        "Chemin absolu vers le fichier TXT local " +
-        "(ex: C:/données/treetalker.txt). " +
-        "Optionnel si une URL distante est renseignée.",
-    },
-  ],
+  fields: [],
+  // localFilePath est un champ commun à tous les capteurs — géré dans AddSensorModal,
+  // stocké dans params.localFilePath, lu par fetchSource via sensor.params.localFilePath.
 };
 
 // ─── Utilitaires internes ──────────────────────────────────────────────────────

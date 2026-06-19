@@ -9,6 +9,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SensorCacheProvider } from "@/contexts/SensorCacheContext";
+import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -35,9 +36,32 @@ export default function RootLayout({
     <html
       lang="fr"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        {/*
+         * Script anti-flash (FOUC) : applique la classe "dark" sur <html>
+         * AVANT que React ne s'hydrate, évitant un éclair de mauvais thème.
+         * Lit localStorage["ecocapt_theme"], sinon détecte la préférence système.
+         */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                var t = localStorage.getItem('ecocapt_theme');
+                var dark = t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                if (dark) document.documentElement.classList.add('dark');
+              } catch {}
+            `,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col">
-        <SensorCacheProvider>{children}</SensorCacheProvider>
+        <SensorCacheProvider>
+          {children}
+          {/* Bouton thème visible sur toutes les pages, coin supérieur droit */}
+          <ThemeToggle />
+        </SensorCacheProvider>
       </body>
     </html>
   );

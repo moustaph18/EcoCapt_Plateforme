@@ -192,11 +192,14 @@ src/
 └── app/                            Next.js App Router (imposé par le framework)
     ├── page.tsx, layout.tsx        (intégrés depuis la référence sauf intégration thème)
     ├── sensors/[id]/page.tsx       rendu selon sensor_type (+ message si pas d'adaptateur)
-    └── api/sensors/
-        ├── route.ts                POST/GET (+ sensorType)
-        └── [id]/
-            ├── route.ts            (intégré depuis la référence)
-            └── data/route.ts       délègue à l'adaptateur via le registre
+    └── api/
+        ├── adapters/route.ts       GET — découverte des adaptateurs (types + config + champs)
+        │                           consommé par AddSensorModal pour le formulaire dynamique
+        └── sensors/
+            ├── route.ts            POST/GET (+ sensorType)
+            └── [id]/
+                ├── route.ts        GET/PATCH/DELETE (intégré depuis la référence)
+                └── data/route.ts   délègue à l'adaptateur via le registre
 ```
 
 ---
@@ -396,13 +399,15 @@ compile et fonctionne.
 5. [ ] **`engine/`** — généraliser le moteur (stats, anomalies sur le format commun).
 
 6. [x] **`database/` + `app/api/`** — câblage (sensor_type, params, route data qui délègue au registre).
-   ⚠️ La route `data/route.ts` contient encore du logging de diagnostic temporaire
-   (requête `allIds` + log "trouvé/VIDE"). À retirer proprement à l'occasion.
 
 7. [x] **`components/` + `hooks/`** — UI (dashboard générique, formulaire dynamique, intégration TreeTalker).
    Dashboard TreeTalker entièrement fonctionnel : navigation mois/jour, graphiques,
    stats, cache LocalStorage, fallback fichier local. Voir section 18 pour les correctifs
    de navigation apportés après intégration initiale.
+   5 onglets implémentés dans TreeTalkerDashboard : Vue d'ensemble, Graphiques, Données
+   (HourSelector + export CSV), Anomalies (détection client-side, filtres, pagination),
+   Journal (log de session). Bugs corrigés : Filler plugin Chart.js, clés React dupliquées
+   dans AnomaliesSection, loading bloqué sur cache hit, boutons sélectionnés blancs en dark mode.
 
 8. [ ] **Thème** — bouton de bascule clair/sombre (variables CSS à intégrer depuis la référence globals.css).
 
@@ -553,3 +558,29 @@ d'effets de bord à l'intérieur d'un updater fonctionnel.
   données. L'utilisateur peut naviguer dans les mois vides futurs jusqu'à aujourd'hui.
 - Les boutons ‹ et › sont désactivés pendant le chargement (`loading = true`) pour éviter
   les doubles-clics qui empileraient des fetches.
+
+### 18.5 Mise à jour automatique du fichier de secours (À IMPLÉMENTER)
+
+**Idée validée, implémentation différée.**
+
+Quand `fetchSource` réussit à récupérer les données depuis l'URL distante, le contenu
+téléchargé est écrit sur le disque dans un dossier dédié, remplaçant l'ancienne version.
+Si le capteur n'a pas encore de `localFilePath` configuré, les métadonnées sont mises à jour
+en base pour pointer vers ce nouveau fichier.
+
+**Comportement cible :**
+- Fetch URL réussi → écriture dans `data/cache/{sensorId}.txt` (écrase l'ancien)
+- Si `params.localFilePath` est absent → mise à jour MySQL une seule fois avec ce chemin fixe
+- Les accès suivants : si URL inaccessible → `fetchSource` trouve le fichier à jour en secours
+
+**Règles d'implémentation :**
+- Dossier `data/cache/` à la racine du projet, ajouté au `.gitignore` (données, pas du code)
+- Chemin fixe par capteur (`{sensorId}.txt`) → pas de mise à jour DB répétée, seulement à la 1ʳᵉ fois
+- L'écriture se fait dans l'adaptateur ou la route API **après** que `fetchSource` a réussi —
+  pas à l'intérieur de `fetchSource` elle-même (qui reste une fonction de lecture pure)
+- Écrire seulement si le fichier existant a plus de 1 heure (éviter les écritures en rafale
+  lors du préchargement des mois adjacents)
+
+**Pourquoi c'est utile :** si l'URL fonctionne une semaine puis tombe en panne, le fichier
+de secours contient les données du dernier accès réussi — pas une version figée au moment
+de la création du capteur.

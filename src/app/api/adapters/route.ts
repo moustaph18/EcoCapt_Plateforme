@@ -1,15 +1,32 @@
 /**
  * route.ts — API /api/adapters (GET)
  *
- * GET /api/adapters → retourne la configuration de tous les adaptateurs enregistrés.
+ * Point d'entrée de découverte des adaptateurs enregistrés dans la plateforme.
+ * Permet au frontend de rester découplé de la liste des types de capteurs :
+ * aucun type n'est codé en dur côté client — tout vient de cette route.
  *
- * Utilisé par le formulaire d'ajout de capteur (AddSensorModal) pour :
- *   - Lister les types de capteurs disponibles
- *   - Afficher les champs spécifiques à chaque type (config.fields)
- *   - Connaître le type de dashboard à afficher (generic / dedicated)
+ * ── Rôle dans l'architecture ────────────────────────────────────────────────
+ * Couche 2 (adaptateurs) → Couche 5 (UI)
+ * Le registre d'adaptateurs (adapterRegistry) est la source de vérité.
+ * Ajouter un adaptateur dans src/adapters/index.ts le rend automatiquement
+ * visible ici — aucune modification de route nécessaire.
  *
- * Réponse : AdapterInfo[]
- *   [{ sensorType: "treetalker", config: { displayName, fields, ... } }, ...]
+ * ── Consommateurs ───────────────────────────────────────────────────────────
+ * - AddSensorModal  : liste les types disponibles dans le <select> du formulaire
+ *                     et affiche les champs dynamiques selon config.fields
+ * - sensors/[id]/page.tsx (indirectement) : consulte adapter.config.dashboardType
+ *                     pour router vers le bon dashboard (generic / dedicated)
+ *
+ * ── Méthodes ────────────────────────────────────────────────────────────────
+ * GET /api/adapters
+ *   → 200  AdapterInfo[]  — liste des adaptateurs avec leur config complète
+ *          [{ sensorType: "treetalker", config: { displayName, dashboardType,
+ *             fields: [{ name, label, type, required, placeholder? }] } }, ...]
+ *
+ * ── Notes ───────────────────────────────────────────────────────────────────
+ * - Pas d'authentification pour l'instant (intranet / usage local).
+ * - force-dynamic : évite la mise en cache statique de Next.js, le registre
+ *   peut évoluer entre les démarrages sans nécessiter de rebuild.
  *
  * BACKEND UNIQUEMENT — route API Next.js, jamais importée côté client.
  */

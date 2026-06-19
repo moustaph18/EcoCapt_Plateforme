@@ -17,6 +17,7 @@ import {
   LinearScale,
   LineElement,
   PointElement,
+  Filler,
   Tooltip,
   Legend,
   Title,
@@ -28,6 +29,7 @@ import { FRENCH_MONTHS } from "@/lib/constants";
 ChartJS.register(
   CategoryScale, LinearScale,
   LineElement, PointElement,
+  Filler,
   Tooltip, Legend, Title
 );
 

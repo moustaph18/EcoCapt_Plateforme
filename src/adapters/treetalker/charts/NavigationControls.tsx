@@ -42,7 +42,7 @@ export function NavigationControls({
       <button
         onClick={onPrevMonth}
         disabled={loading || !canGoPrev}
-        className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)] disabled:opacity-40 disabled:cursor-not-allowed"
+        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)] disabled:opacity-40 disabled:cursor-not-allowed"
         aria-label="Mois précédent"
       >
         ‹
@@ -57,7 +57,7 @@ export function NavigationControls({
       <button
         onClick={onNextMonth}
         disabled={loading || !canGoNext}
-        className="flex h-8 w-8 items-center justify-center rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)] disabled:opacity-40 disabled:cursor-not-allowed"
+        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)] disabled:opacity-40 disabled:cursor-not-allowed"
         aria-label="Mois suivant"
       >
         ›
@@ -71,7 +71,7 @@ export function NavigationControls({
           </span>
           <button
             onClick={onClearDay}
-            className="text-xs text-[var(--primary)] hover:underline"
+            className="cursor-pointer rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)]"
           >
             Vue mensuelle
           </button>

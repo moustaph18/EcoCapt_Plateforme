@@ -12,6 +12,7 @@
  */
 
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getDb } from "@/database/connection";
 import { sensors } from "@/database/schema";
@@ -75,14 +76,15 @@ export default async function SensorDetailPage({ params }: Props) {
 
 // ─── Sous-composants ──────────────────────────────────────────────────────────
 
-/** Lien de retour standardisé */
+/** Bouton de retour vers la liste des capteurs */
 function BackLink() {
   return (
     <Link
       href="/"
-      className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:underline"
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-sm font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)]"
     >
-      ← Retour à la liste
+      <ArrowLeft size={14} />
+      Retour à la liste
     </Link>
   );
 }

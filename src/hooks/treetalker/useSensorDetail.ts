@@ -19,6 +19,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useSensorCache } from "@/contexts/SensorCacheContext";
+import { CACHE_CONFIG } from "@/lib/constants";
 import type { ThermalPoint, EnvironmentalPoint } from "@/types/sensor";
 import type { DailyStats } from "@/types/statistics";
 
@@ -174,6 +175,9 @@ export function useSensorDetail(sensorDbId: number): SensorDetailResult {
             : null
         );
         setLastUpdated(cache.getLastUpdated(cacheKey));
+        // Si un fetch précédent a été annulé (cancelled=true → setLoading(false) sauté),
+        // loading peut être resté true. On le remet à false ici car les données sont prêtes.
+        setLoading(false);
         return;
       }
 
@@ -386,6 +390,94 @@ export function useSensorDetail(sensorDbId: number): SensorDetailResult {
     setSelectedDay(null);
     setSelectedYear(y);
   }, []);
+
+  /* ── Préchargement des mois adjacents ───────────────────────────────────── */
+  // Déclenché automatiquement 2 secondes après chaque chargement réussi.
+  // Peuple silencieusement le cache LocalStorage pour le mois précédent et
+  // le mois suivant, de sorte que la navigation ‹ / › soit instantanée.
+  //
+  // silentFetch est défini à l'intérieur de l'effet (pas de useCallback) pour
+  // capturer les valeurs courantes de `sensorDbId` et `cache` sans les lister
+  // dans les dépendances — même motif que le useEffect principal (load).
+  useEffect(() => {
+    // Attendre un chargement réussi ET que globalRange soit connu
+    if (!lastUpdated || loading || !globalRange) return;
+
+    /**
+     * Appelle l'API pour (year, month) et stocke le résultat dans le cache.
+     * Aucune mise à jour de state — l'utilisateur ne voit rien se passer.
+     */
+    const silentFetch = async (year: number, month: number) => {
+      const key = `${sensorDbId}_${year}_${String(month).padStart(2, "0")}`;
+
+      // Éviter un fetch inutile si le mois est déjà en cache
+      if (cache.isCacheValid(key)) return;
+
+      try {
+        const start = new Date(year, month - 1, 1);
+        const end   = new Date(year, month,     0, 23, 59, 59);
+
+        const url = `/api/sensors/${sensorDbId}/data` +
+          `?startDate=${start.toISOString()}&endDate=${end.toISOString()}`;
+
+        const res = await fetch(url);
+        if (!res.ok) return; // Échec silencieux : pas d'erreur affichée
+
+        const result = await res.json();
+        const raw = (result.rawData ?? {}) as {
+          thermal?:       ThermalPointWithSapFlow[];
+          environmental?: EnvironmentalPoint[];
+          dailyStats?:    DailyStats[];
+        };
+
+        // Conserver la plage globale telle quelle (chaînes ISO, comme le cache principal)
+        const gr = result.summary?.globalDateRange
+          ? {
+              start: result.summary.globalDateRange.start as string,
+              end:   result.summary.globalDateRange.end   as string,
+            }
+          : null;
+
+        cache.setCachedData(key, {
+          thermal:       raw.thermal       ?? [],
+          environmental: raw.environmental ?? [],
+          dailyStats:    raw.dailyStats    ?? [],
+          globalRange:   gr,
+        });
+      } catch {
+        // Erreur silencieuse : le préchargement est une optimisation, pas critique
+      }
+    };
+
+    const preloadTimer = setTimeout(() => {
+      // ── Mois précédent ────────────────────────────────────────────────────
+      const prevYear  = selectedMonth === 1 ? selectedYear - 1 : selectedYear;
+      const prevMonth = selectedMonth === 1 ? 12 : selectedMonth - 1;
+
+      // Ne précharger que si ce mois est dans la plage de données disponibles.
+      // Si prevMonthStart < globalRange.start, aucune donnée n'y existe.
+      const prevMonthStart = new Date(prevYear, prevMonth - 1, 1);
+      if (prevMonthStart >= globalRange.start) {
+        silentFetch(prevYear, prevMonth);
+      }
+
+      // ── Mois suivant ──────────────────────────────────────────────────────
+      setTimeout(() => {
+        const nextYear  = selectedMonth === 12 ? selectedYear + 1 : selectedYear;
+        const nextMonth = selectedMonth === 12 ? 1 : selectedMonth + 1;
+
+        // Ne pas précharger un mois dans le futur (cohérent avec canGoNext)
+        const today          = new Date();
+        const nextMonthStart = new Date(nextYear, nextMonth - 1, 1);
+        if (nextMonthStart <= today) {
+          silentFetch(nextYear, nextMonth);
+        }
+      }, CACHE_CONFIG.PRELOAD_BETWEEN_MONTHS_MS);
+    }, CACHE_CONFIG.PRELOAD_INITIAL_DELAY_MS);
+
+    return () => clearTimeout(preloadTimer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastUpdated, loading, globalRange, selectedYear, selectedMonth]);
 
   return {
     thermal,
