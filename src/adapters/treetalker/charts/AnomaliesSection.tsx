@@ -189,6 +189,7 @@ const TYPE_LABELS: Record<AnomalyType, string> = {
   battery_low:           "Batterie faible",
   temp_out_of_range:     "Température hors plage",
   humidity_out_of_range: "Humidité hors plage",
+  value_out_of_range:    "Valeur hors plage",
 };
 
 /** Couleurs Tailwind pour chaque type */
@@ -201,6 +202,8 @@ const TYPE_COLORS: Record<AnomalyType, string> = {
     "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
   humidity_out_of_range:
     "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+  value_out_of_range:
+    "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
 };
 
 /** Libellés de champ et unités */

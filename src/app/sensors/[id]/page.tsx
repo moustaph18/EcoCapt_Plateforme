@@ -19,6 +19,7 @@ import { sensors } from "@/database/schema";
 import { eq } from "drizzle-orm";
 import { adapterRegistry } from "@/adapters/index";
 import type { SensorInfo } from "@/types/sensor";
+import { GenericDashboard } from "@/components/generic-dashboard/GenericDashboard";
 
 // ─── Composant côté serveur ───────────────────────────────────────────────────
 
@@ -68,9 +69,21 @@ export default async function SensorDetailPage({ params }: Props) {
     return <DedicatedDashboardPage sensor={sensor} />;
   }
 
-  // Niveau générique — à implémenter à l'étape suivante
+  // Dashboard générique — affiche les courbes pour tout capteur à format commun
   return (
-    <GenericPlaceholderPage sensor={sensor} adapterName={adapter.config.displayName} />
+    <div className="min-h-screen bg-[var(--background)]">
+      <div className="mx-auto max-w-5xl px-4 py-6">
+        <BackLink />
+        <div className="mt-6">
+          <GenericDashboard
+            sensorDbId={sensor.id}
+            sensorName={sensor.name}
+            sensorId={sensor.sensorId}
+            location={sensor.location}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -147,29 +160,3 @@ function DedicatedDashboardPage({ sensor }: { sensor: SensorInfo }) {
   );
 }
 
-/** Placeholder pour les capteurs à dashboard générique (ex: qualité d'air) */
-function GenericPlaceholderPage({
-  sensor,
-  adapterName,
-}: {
-  sensor: SensorInfo;
-  adapterName: string;
-}) {
-  return (
-    <div className="min-h-screen bg-[var(--background)]">
-      <div className="mx-auto max-w-5xl px-4 py-6">
-        <BackLink />
-        <h1 className="mt-4 text-xl font-semibold text-[var(--foreground)]">
-          {sensor.name}
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
-          {adapterName}
-          {sensor.location && ` · ${sensor.location}`}
-        </p>
-        <div className="mt-6 rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 text-sm text-[var(--muted-foreground)]">
-          Dashboard générique — intégration en cours.
-        </div>
-      </div>
-    </div>
-  );
-}

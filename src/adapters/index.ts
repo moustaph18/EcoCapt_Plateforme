@@ -19,8 +19,8 @@ import { adapterRegistry } from "./registry";
 import { TreeTalkerAdapter } from "./treetalker/TreeTalkerAdapter";
 adapterRegistry.register(new TreeTalkerAdapter());
 
-// import { AirQualityAdapter } from "./airquality/AirQualityAdapter";
-// adapterRegistry.register(new AirQualityAdapter());
+import { AirQualityAdapter } from "./airquality/AirQualityAdapter";
+adapterRegistry.register(new AirQualityAdapter());
 
 // ─────────────────────────────────────────────────────────────────────────────
 

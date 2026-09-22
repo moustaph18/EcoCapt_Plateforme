@@ -81,14 +81,55 @@ export interface MonthlyDataPoint {
   value: number | null;
 }
 
+// ─── Agrégats génériques (moteur universel) ───────────────────────────────────
+
+/**
+ * Statistiques journalières génériques — produites par le moteur universel.
+ * Fonctionne pour n'importe quel type de capteur.
+ *
+ * byType : clé = SensorReading.type (ex: "pm1", "sapFlow", "tAir")
+ *          valeur = Stats (avg/min/max) pour toutes les mesures du jour de ce type
+ */
+export interface GenericDailyStats {
+  /** Date du jour au format ISO "YYYY-MM-DD" */
+  date: string;
+  /** Statistiques par type de grandeur pour ce jour */
+  byType: Record<string, Stats>;
+  /** Vrai si au moins une mesure du jour a quality === "error" */
+  hasAnomaly: boolean;
+  /** Nombre total de SensorReading pour ce jour (toutes grandeurs confondues) */
+  dataPointCount: number;
+}
+
+/**
+ * Statistiques horaires génériques — produites par computeHourlyStats().
+ * Un objet par heure présente dans les données de la période sélectionnée.
+ *
+ * Permet les graphiques intra-journaliers pour les capteurs à haute fréquence
+ * (ex : qualité d'air à 10 s → agrégé à 1 point par heure).
+ */
+export interface GenericHourlyStats {
+  /** Date du jour au format ISO "YYYY-MM-DD" */
+  date: string;
+  /** Heure de la journée (0–23) */
+  hour: number;
+  /** Statistiques par type de grandeur pour cette heure */
+  byType: Record<string, Stats>;
+  /** Vrai si au moins une mesure de l'heure a quality === "error" */
+  hasAnomaly: boolean;
+  /** Nombre total de SensorReading pour cette heure (toutes grandeurs confondues) */
+  dataPointCount: number;
+}
+
 // ─── Anomalies ────────────────────────────────────────────────────────────────
 
 /** Types d'anomalies détectables */
 export type AnomalyType =
-  | "battery_critical"     // Batterie < seuil critique
-  | "battery_low"          // Batterie < seuil faible
-  | "temp_out_of_range"    // Température hors plage valide
-  | "humidity_out_of_range"; // Humidité hors plage valide
+  | "battery_critical"      // Batterie < seuil critique
+  | "battery_low"           // Batterie < seuil faible
+  | "temp_out_of_range"     // Température hors plage valide
+  | "humidity_out_of_range" // Humidité hors plage valide
+  | "value_out_of_range";   // Valeur hors plage — type générique pour tout capteur
 
 /**
  * Anomalie détectée sur une mesure.

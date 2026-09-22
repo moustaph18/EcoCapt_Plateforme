@@ -36,8 +36,9 @@ import type { SensorReading } from "@/models/SensorReading";
 import type { SensorInfo, ThermalPoint, EnvironmentalPoint } from "@/types/sensor";
 import { fetchSource } from "@/adapters/_shared/fetchSource";
 import { parseTreeTalkerContent } from "./parser";
-import { calculateSapFlow, buildSapFlowByDay } from "./calculator";
+import { calculateSapFlow } from "./calculator";
 import { computeDailyStats } from "@/engine/statistics.service";
+import type { GenericDailyStats, DailyStats, Stats } from "@/types/statistics";
 import { VALID_RANGES, BATTERY_THRESHOLDS } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 
@@ -263,6 +264,32 @@ function environmentalToReadings(
   return readings;
 }
 
+// ─── Conversion GenericDailyStats → DailyStats (format dashboard dédié) ──────
+
+/**
+ * Convertit la sortie universelle du moteur vers le format DailyStats attendu
+ * par le hook useSensorDetail et les composants du dashboard TreeTalker.
+ *
+ * Le moteur produit byType["sapFlow"], byType["tref0"], etc.
+ * Le dashboard attend des champs nommés directement (sapFlow, tref0, etc.).
+ * Cette conversion est spécifique à TreeTalker — elle reste dans l'adaptateur.
+ */
+function toTreeTalkerDailyStats(generic: GenericDailyStats[]): DailyStats[] {
+  const empty: Stats = { avg: null, min: null, max: null };
+  return generic.map((g): DailyStats => ({
+    date:           g.date,
+    sapFlow:        g.byType["sapFlow"]  ?? empty,
+    tref0:          g.byType["tref0"]    ?? empty,
+    theat0:         g.byType["theat0"]   ?? empty,
+    tref1:          g.byType["tref1"]    ?? empty,
+    tAir:           g.byType["tAir"]     ?? empty,
+    humidity:       g.byType["humidity"] ?? empty,
+    battery:        g.byType["battery"]  ?? empty,
+    hasAnomaly:     g.hasAnomaly,
+    dataPointCount: g.dataPointCount,
+  }));
+}
+
 // ─── Adaptateur principal ──────────────────────────────────────────────────────
 
 /**
@@ -364,14 +391,9 @@ export class TreeTalkerAdapter implements ISensorAdapter {
       sapFlow: calculateSapFlow(p) ?? undefined,
     }));
 
-    // Statistiques journalières pré-calculées (agrégats pour le graphique mensuel)
-    const sapFlowByDay = buildSapFlowByDay(thermalData);
-    const dailyStats   = computeDailyStats(
-      thermalData,
-      environmentalData,
-      sapFlowByDay,
-      new Set() // anomalies détectées ultérieurement par anomaly.service
-    );
+    // Statistiques journalières — calculées par le moteur universel sur SensorReading[],
+    // puis converties vers DailyStats[] pour le dashboard dédié TreeTalker.
+    const dailyStats = toTreeTalkerDailyStats(computeDailyStats(readings));
 
     return {
       readings,

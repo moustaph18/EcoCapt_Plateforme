@@ -1,217 +1,109 @@
 /**
- * anomaly.service.ts — Détection d'anomalies dans les mesures capteurs
+ * anomaly.service.ts — Détection d'anomalies universelle
  *
- * Analyse les données brutes TreeTalker et identifie les valeurs hors plage.
- * Migré et extrait depuis lib/sensor-statistics.ts de la référence TreeTalker.
- * La logique de détection est inchangée ; les constantes sont centralisées
- * dans lib/constants.ts (VALID_RANGES, BATTERY_THRESHOLDS).
+ * Analyse les SensorReading[] et identifie les mesures anormales en se basant
+ * sur le champ `quality` positionné par chaque adaptateur lors du parsing.
+ *
+ * Principe :
+ *   - quality === "error"    → anomalie franche (valeur hors plage critique)
+ *   - quality === "degraded" → avertissement (valeur dans une zone limite)
+ *   - quality === "good"     → mesure normale, ignorée
+ *
+ * Chaque adaptateur est responsable de positionner `quality` correctement
+ * lors de la conversion en SensorReading[]. Le moteur ne connaît pas les
+ * seuils propres à chaque capteur — c'est la responsabilité de l'adaptateur.
  *
  * BACKEND UNIQUEMENT — ne jamais importer dans un composant React.
  */
 
-import type { ThermalPoint, EnvironmentalPoint } from "@/types/sensor";
+import type { SensorReading } from "@/models/SensorReading";
 import type { Anomaly, AnomalyType } from "@/types/statistics";
-import { VALID_RANGES, BATTERY_THRESHOLDS } from "@/lib/constants";
+
+// ─── Correspondance type de grandeur → AnomalyType ───────────────────────────
 
 /**
- * Génère un identifiant unique pour une anomalie.
- * Format : "{sensorId}_{timestamp}_{type}"
+ * Dérive le type d'anomalie depuis le champ `type` d'un SensorReading et
+ * son niveau de qualité.
+ *
+ * TreeTalker : "battery" → battery_critical / battery_low selon la qualité
+ * TreeTalker : "tref0", "tAir" → temp_out_of_range
+ * Qualité d'air : "pm1", "pm2_5" → value_out_of_range (générique)
+ * Autres : value_out_of_range
  */
-function makeAnomalyId(sensorId: string, timestamp: Date, type: AnomalyType): string {
-  return `${sensorId}_${timestamp.getTime()}_${type}`;
+function deriveAnomalyType(
+  readingType: string,
+  quality: "error" | "degraded"
+): AnomalyType {
+  if (readingType === "battery") {
+    return quality === "error" ? "battery_critical" : "battery_low";
+  }
+  if (
+    readingType === "humidity" ||
+    readingType === "hum"
+  ) {
+    return "humidity_out_of_range";
+  }
+  if (
+    readingType === "tref0"    ||
+    readingType === "tref1"    ||
+    readingType === "theat0"   ||
+    readingType === "tAir"     ||
+    readingType === "temperature"
+  ) {
+    return "temp_out_of_range";
+  }
+  // Catch-all pour tout autre type de capteur (qualité d'air, etc.)
+  return "value_out_of_range";
 }
 
+// ─── Fonction principale ──────────────────────────────────────────────────────
+
 /**
- * Détecte les anomalies dans les données thermiques (Tref, Theat).
+ * Détecte toutes les anomalies dans un tableau de SensorReading.
  *
- * @param thermalData Points thermiques du capteur
- * @param sensorId    Identifiant du capteur
- * @returns           Liste des anomalies détectées
+ * Retourne une Anomaly pour chaque reading dont la qualité est "error" ou
+ * "degraded". Les readings "good" sont ignorés.
+ *
+ * @param readings  Mesures au format commun (issues d'un adaptateur)
+ * @param sensorId  Identifiant physique du capteur (pour les IDs d'anomalie)
+ * @returns         Liste des anomalies détectées, triées par date décroissante
  */
-export function detectThermalAnomalies(
-  thermalData: ThermalPoint[],
+export function detectAnomalies(
+  readings: SensorReading[],
   sensorId: string
 ): Anomaly[] {
   const anomalies: Anomaly[] = [];
 
-  for (const point of thermalData) {
-    // Vérification Tref0
-    if (
-      point.tref0 < VALID_RANGES.tref.min ||
-      point.tref0 > VALID_RANGES.tref.max
-    ) {
-      anomalies.push({
-        id: makeAnomalyId(sensorId, point.timestamp, "temp_out_of_range"),
-        sensorId,
-        timestamp: point.timestamp,
-        type: "temp_out_of_range",
-        value: point.tref0,
-        threshold: point.tref0 < VALID_RANGES.tref.min
-          ? VALID_RANGES.tref.min
-          : VALID_RANGES.tref.max,
-        field: "tref0",
-      });
-    }
+  for (const r of readings) {
+    if (r.quality !== "error" && r.quality !== "degraded") continue;
 
-    // Vérification Theat0
-    if (
-      point.theat0 < VALID_RANGES.theat.min ||
-      point.theat0 > VALID_RANGES.theat.max
-    ) {
-      anomalies.push({
-        id: makeAnomalyId(sensorId, point.timestamp, "temp_out_of_range"),
-        sensorId,
-        timestamp: point.timestamp,
-        type: "temp_out_of_range",
-        value: point.theat0,
-        threshold: point.theat0 < VALID_RANGES.theat.min
-          ? VALID_RANGES.theat.min
-          : VALID_RANGES.theat.max,
-        field: "theat0",
-      });
-    }
-
-    // Vérification Tref1
-    if (
-      point.tref1 < VALID_RANGES.tref.min ||
-      point.tref1 > VALID_RANGES.tref.max
-    ) {
-      anomalies.push({
-        id: makeAnomalyId(sensorId, point.timestamp, "temp_out_of_range"),
-        sensorId,
-        timestamp: point.timestamp,
-        type: "temp_out_of_range",
-        value: point.tref1,
-        threshold: point.tref1 < VALID_RANGES.tref.min
-          ? VALID_RANGES.tref.min
-          : VALID_RANGES.tref.max,
-        field: "tref1",
-      });
-    }
+    anomalies.push({
+      id:        `${sensorId}_${new Date(r.timestamp).getTime()}_${r.type}`,
+      sensorId,
+      timestamp: new Date(r.timestamp),
+      type:      deriveAnomalyType(r.type, r.quality),
+      value:     r.value,
+      threshold: 0, // Le seuil exact n'est pas retourné par SensorReading
+      field:     r.type,
+    });
   }
 
-  return anomalies;
+  // Tri par date décroissante (anomalie la plus récente en premier)
+  return anomalies.sort(
+    (a, b) => b.timestamp.getTime() - a.timestamp.getTime()
+  );
 }
 
-/**
- * Détecte les anomalies dans les données environnementales (batterie, humidité, tAir).
- *
- * @param environmentalData Points environnementaux du capteur
- * @param sensorId          Identifiant du capteur
- * @returns                 Liste des anomalies détectées
- */
-export function detectEnvironmentalAnomalies(
-  environmentalData: EnvironmentalPoint[],
-  sensorId: string
-): Anomaly[] {
-  const anomalies: Anomaly[] = [];
-
-  for (const point of environmentalData) {
-    // Batterie critique
-    if (point.battery < BATTERY_THRESHOLDS.CRITICAL_MV) {
-      anomalies.push({
-        id: makeAnomalyId(sensorId, point.timestamp, "battery_critical"),
-        sensorId,
-        timestamp: point.timestamp,
-        type: "battery_critical",
-        value: point.battery,
-        threshold: BATTERY_THRESHOLDS.CRITICAL_MV,
-        field: "battery",
-      });
-    // Batterie faible (seulement si pas déjà critique)
-    } else if (point.battery < BATTERY_THRESHOLDS.LOW_MV) {
-      anomalies.push({
-        id: makeAnomalyId(sensorId, point.timestamp, "battery_low"),
-        sensorId,
-        timestamp: point.timestamp,
-        type: "battery_low",
-        value: point.battery,
-        threshold: BATTERY_THRESHOLDS.LOW_MV,
-        field: "battery",
-      });
-    }
-
-    // Humidité hors plage
-    if (
-      point.humidity < VALID_RANGES.humidity.min ||
-      point.humidity > VALID_RANGES.humidity.max
-    ) {
-      anomalies.push({
-        id: makeAnomalyId(sensorId, point.timestamp, "humidity_out_of_range"),
-        sensorId,
-        timestamp: point.timestamp,
-        type: "humidity_out_of_range",
-        value: point.humidity,
-        threshold: point.humidity < VALID_RANGES.humidity.min
-          ? VALID_RANGES.humidity.min
-          : VALID_RANGES.humidity.max,
-        field: "humidity",
-      });
-    }
-
-    // Température air hors plage
-    if (
-      point.tAir < VALID_RANGES.tair.min ||
-      point.tAir > VALID_RANGES.tair.max
-    ) {
-      anomalies.push({
-        id: makeAnomalyId(sensorId, point.timestamp, "temp_out_of_range"),
-        sensorId,
-        timestamp: point.timestamp,
-        type: "temp_out_of_range",
-        value: point.tAir,
-        threshold: point.tAir < VALID_RANGES.tair.min
-          ? VALID_RANGES.tair.min
-          : VALID_RANGES.tair.max,
-        field: "tAir",
-      });
-    }
-  }
-
-  return anomalies;
-}
+// ─── Utilitaires ─────────────────────────────────────────────────────────────
 
 /**
- * Détecte toutes les anomalies (thermiques + environnementales) pour un capteur.
- * Point d'entrée principal appelé par les adaptateurs ou les routes API.
- *
- * @param thermalData       Points thermiques
- * @param environmentalData Points environnementaux
- * @param sensorId          Identifiant du capteur
- * @returns                 Liste consolidée de toutes les anomalies
- */
-export function detectAllAnomalies(
-  thermalData: ThermalPoint[],
-  environmentalData: EnvironmentalPoint[],
-  sensorId: string
-): Anomaly[] {
-  return [
-    ...detectThermalAnomalies(thermalData, sensorId),
-    ...detectEnvironmentalAnomalies(environmentalData, sensorId),
-  ];
-}
-
-/**
- * Construit un Set des jours (format "YYYY-MM-DD") contenant au moins une anomalie.
- * Utilisé par statistics.service pour marquer les jours dans la vue mensuelle.
+ * Construit un Set des dates (format "YYYY-MM-DD") contenant au moins une anomalie.
+ * Utilisé pour marquer les jours dans la vue mensuelle (dashboard générique).
  */
 export function buildAnomalousDaysSet(anomalies: Anomaly[]): Set<string> {
   const days = new Set<string>();
   for (const a of anomalies) {
-    const day = a.timestamp.toISOString().slice(0, 10);
-    days.add(day);
+    days.add(a.timestamp.toISOString().slice(0, 10));
   }
   return days;
-}
-
-/**
- * Construit un Set des heures (0–23) contenant au moins une anomalie.
- * Utilisé par statistics.service pour marquer les heures dans la vue journalière.
- */
-export function buildAnomalousHoursSet(anomalies: Anomaly[]): Set<number> {
-  const hours = new Set<number>();
-  for (const a of anomalies) {
-    hours.add(a.timestamp.getHours());
-  }
-  return hours;
 }
